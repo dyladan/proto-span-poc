@@ -12,7 +12,7 @@ Three span implementations are compared, all producing **byte-identical** protob
 
 | Implementation | Strategy | File |
 |---|---|---|
-| **ProtoSpan** | Direct buffer manipulation — writes proto bytes by hand | `proto-span.js` |
+| **ProtoSpan** | Direct buffer manipulation — writes proto bytes by hand, **zero external dependencies** | `proto-span.js` |
 | **WriterSpan** | Same pre-serialized strategy, but using protobufjs `Writer` API | `writer-span.js` |
 | **RegularSpan** | Baseline — plain JS objects, serialized at export via shared `Writer` | `regular-span.js` |
 
@@ -42,7 +42,7 @@ From `opentelemetry-proto/opentelemetry/proto/trace/v1/trace.proto`:
 - **Dropped counts** (`dropped_attributes_count`, `dropped_events_count`, `dropped_links_count`) are stored as plain integer fields and serialized at export only when non-zero.
 - **Root spans** omit the `parent_span_id` field entirely, saving 10 bytes per span (tag + length prefix + 8 bytes).
 - **`toProtobuf()`** returns a `Buffer` / `Uint8Array` containing the complete `Span` message, ready to embed in a parent message via `writer.uint32(tag).bytes(span.toProtobuf())`.
-- **`protobufjs/minimal`** (~6 KB minified) is the only dependency. It is CJS-only (no ESM distribution).
+- **ProtoSpan has no dependency on `protobufjs`** — it uses only Node.js `Buffer` APIs for all encoding. The proto wire format is simple enough to write by hand (varints, fixed-width integers, length-delimited fields). `protobufjs/minimal` (~6 KB minified) is only needed by WriterSpan and RegularSpan for comparison. It is CJS-only (no ESM distribution).
 
 ## Benchmark results
 
@@ -124,7 +124,7 @@ Buffer-backed spans use **~4x less memory**. Each ProtoSpan is a single JS objec
 
 ```
 span-helpers.js          Shared constants, hex/varint/attribute encoding
-├── proto-span.js        ProtoSpan  (direct buffer writes)
+├── proto-span.js        ProtoSpan  (direct buffer writes, no protobufjs dependency)
 ├── writer-span.js       WriterSpan (protobufjs Writer API)
 ├── regular-span.js      RegularSpan (plain JS objects baseline)
 └── span-bench.js        Correctness tests + benchmarks
@@ -155,7 +155,7 @@ Dropped counts: plain JS integers, serialized as varint fields at export when no
 
 5. **Direct buffer manipulation (ProtoSpan) beats the Writer API (WriterSpan)** by ~20-30% on export benchmarks, with identical memory usage. The Writer's linked-list allocation and `finish()` copy are measurable overhead.
 
-6. **`protobufjs/minimal`** is viable as a minimal dependency (~6 KB) but only distributes CJS. An ESM migration would need to either vendor the Writer or use a different encoding library.
+6. **ProtoSpan needs no external dependencies** — all encoding is done with Node.js `Buffer` APIs. `protobufjs/minimal` is only used by WriterSpan and RegularSpan.
 
 ## Running
 
@@ -176,5 +176,5 @@ This POC focuses on the span message itself. A production implementation would a
 - **Array and map attribute values** (only string, int, double, bool are implemented)
 - **Span limits** (max attributes, max attribute value length, etc.)
 - **Thread safety** considerations for the shared Writer in RegularSpan
-- **ESM compatibility** (protobufjs/minimal is CJS-only)
+- **ESM compatibility** (protobufjs/minimal used by WriterSpan/RegularSpan is CJS-only; ProtoSpan has no such constraint)
 - **Browser support** (`Buffer` → `Uint8Array` with TextEncoder for string encoding)
