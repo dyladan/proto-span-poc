@@ -1,0 +1,14 @@
+{
+  "name": "span-proto-bench",
+  "version": "1.0.0",
+  "main": "span-bench.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "author": "",
+  "license": "Apache-2.0",
+  "description": "",
+  "dependencies": {
+    "protobufjs": "^8.0.0"
+  }
+}
